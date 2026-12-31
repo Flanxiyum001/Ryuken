@@ -60,7 +60,8 @@ impl Ryu {
             (self.w, self.h) = (w, h);
             (self.hx, self.hy) = (w * 0.62, h * 0.4);
             self.body = Chain::new(n, self.hx, self.hy, rad * 0.5, 0.13);
-            for _ in 0..260 { self.step(f, 1.0 / 30.0) }
+            // Swim to a good pose: coiled round the sun, head to the front.
+            for _ in 0..588 { self.step(f, 1.0 / 30.0) }
         } else if (self.w, self.h) != (w, h) {
             // Same dragon, new pixel size.
             let k = h / self.h;

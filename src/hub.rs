@@ -450,7 +450,7 @@ impl Hub {
         let Some((text, old, _)) = &self.undo else { return };
         let t = ty(Font::Semi, 16.0);
         let tw = d.c.g.measure(&t, text, 700.0).0;
-        let b = r((w - tw - 104.0) / 2.0, h - 246.0, tw + 104.0, 48.0);
+        let b = r((w - tw - 104.0) / 2.0, h - if self.tab == Tab::Scenes { 246.0 } else { 68.0 }, tw + 104.0, 48.0);
         d.c.rrect(b, 12.0, d.u.ink, 1.0);
         d.c.label(text, t, r(b.x + 20.0, b.y, tw + 4.0, b.h), d.u.panel);
         let k = r(b.right() - 68.0, b.y + 4.0, 60.0, 40.0);

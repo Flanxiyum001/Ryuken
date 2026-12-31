@@ -9,7 +9,7 @@ const PLENTY: f32 = 0.18;
 pub struct Governor { fps: f32, level: usize, cost: f32, seen: u32, calm: f32, patience: f32, climbed: f32, pub still: bool }
 
 impl Governor {
-    pub fn new(fps: f32, software: bool) -> Self { Governor { fps, level: if software { 5 } else { 0 }, cost: 0.0, seen: 0, calm: 0.0, patience: 12.0, climbed: f32::MAX, still: fps <= 0.0 } }
+    pub fn new(fps: f32, software: bool) -> Self { Governor { fps, level: if software { 5 } else { 0 }, cost: 0.0, seen: 0, calm: 0.0, patience: 4.0, climbed: f32::MAX, still: fps <= 0.0 } }
     pub fn scale(&self) -> f32 { LEVELS[self.level].0 }
     /// Seconds between frames.
     pub fn interval(&self) -> f32 { LEVELS[self.level].1 / self.fps.max(1.0) }

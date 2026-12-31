@@ -43,7 +43,6 @@ function Launch($n) { Start-Process $exe -ArgumentList '--hidden' -PassThru -Red
 (New-Object -ComObject Shell.Application).MinimizeAll()
 Start-Sleep 1
 $before = Shot 'before'
-foreach ($m in 'blt', 'plain', 'layered') { $env:RY = $m; $app = Launch "try-$m"; Start-Sleep 5; "try ${m}: $(Top (Shot "try-$m") 156 196 178)"; Start-Process $exe -ArgumentList '--quit' -Wait; [void]$app.WaitForExit(5000) }
 $app = Launch 'app'
 Start-Sleep 7
 [Win]::Move(700, 500)
@@ -75,6 +74,18 @@ foreach ($i in 1..10) { [Win]::Move($x - 12 * $i, $y); Start-Sleep -Milliseconds
 [Win]::Up(); Start-Sleep 1
 $t2 = [Win]::Find('RyukenWidget') | Where-Object { ($_.B - $_.T) -gt ($_.Rt - $_.L) } | Select-Object -First 1
 Check "dragging moves a widget ($($t.L) to $($t2.L))" (($t.L - $t2.L) -gt 80)
+
+# Weather is the wide one at the top right. Look a city up and pick the first answer.
+$c = [Win]::Find('RyukenWidget') | Sort-Object { $_.L - $_.T } | Select-Object -Last 1
+$cx = $c.L + ($c.Rt - $c.L) * 0.25; $cy = $c.T + ($c.B - $c.T) * 0.56
+Tap $cx $cy
+[Windows.Forms.SendKeys]::SendWait('Lisbon{ENTER}')
+Start-Sleep 3
+[void](Shot 'cities')
+Tap $cx $cy
+Start-Sleep 3
+[void](Shot 'weather')
+Check "a city can be looked up ($((Settings).city.name))" ((Settings).city.name -like 'Lisbo*')
 
 # The hub, opened the way a second double-click on the icon would.
 Start-Process $exe

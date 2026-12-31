@@ -37,8 +37,8 @@ pub fn attach(h: HWND, area: RECT) -> &'static str { unsafe {
     let style = GetWindowLongPtrW(h, GWL_STYLE) as u32;
     SetWindowLongPtrW(h, GWL_STYLE, ((style & !WS_POPUP.0) | WS_CHILD.0) as isize);
     if let (true, Some((view, _))) = (raised, host) {
-        if std::env::var("RY").as_deref() != Ok("plain") { SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_LAYERED.0 as isize);
-        let _ = SetLayeredWindowAttributes(h, COLORREF(0), 255, LWA_ALPHA); }
+        SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_LAYERED.0 as isize);
+        let _ = SetLayeredWindowAttributes(h, COLORREF(0), 255, LWA_ALPHA);
         let _ = SetParent(h, Some(p));
         let _ = SetWindowPos(h, Some(view), x, y, ww, hh, show);
         if let Some(w) = child(Some(p), None, w!("WorkerW")) { let _ = SetWindowPos(w, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
