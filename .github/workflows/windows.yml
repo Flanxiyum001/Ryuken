@@ -1,0 +1,33 @@
+name: Windows build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    # 2022 is the classic desktop; 2025 shares the layout of Windows 11 24H2, which hosts wallpapers differently.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run dist
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - name: Run it and look at the desktop
+        shell: pwsh
+        run: ./scripts/smoke.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'desktop-${{ matrix.os }}', path: smoke/, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'windows-2025'
+        with: { name: Ryuken-windows, path: 'dist/*.exe' }

@@ -1,0 +1,66 @@
+{
+  "name": "ryuken",
+  "productName": "Ryuken",
+  "version": "0.1.0",
+  "description": "Living wallpapers and desktop widgets for Windows",
+  "author": "Ryuken",
+  "private": true,
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "demo": "vite --config vite.demo.config.ts",
+    "build:demo": "vite build --config vite.demo.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dist": "electron-vite build && electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "koffi": "^3.6.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/familjen-grotesk": "^6.0.2",
+    "@fontsource/dela-gothic-one": "^6.0.1",
+    "@fontsource/dotgothic16": "^6.0.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^7.3.8",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  },
+  "build": {
+    "appId": "app.ryuken.desktop",
+    "productName": "Ryuken",
+    "directories": {
+      "output": "dist",
+      "buildResources": "resources"
+    },
+    "files": [
+      "out/**",
+      "resources/icon.png",
+      "package.json"
+    ],
+    "icon": "resources/icon.png",
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "artifactName": "Ryuken-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "artifactName": "Ryuken-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Ryuken-Portable-${version}.${ext}"
+    }
+  }
+}
