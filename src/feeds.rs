@@ -3,8 +3,8 @@
 use crate::{facts::*, state::City};
 use std::{sync::{atomic::{AtomicBool, Ordering}, mpsc::*, Arc}, thread, time::{Duration, Instant}};
 use windows::{
-    core::*, Foundation::Uri, Media::Control::*, Web::Http::HttpClient,
-    Win32::{Foundation::*, Media::Audio::*, System::Com::*, UI::{Shell::{Common::COMDLG_FILTERSPEC, *}, WindowsAndMessaging::PostMessageW}},
+    core::*, Media::Control::*,
+    Win32::{Foundation::*, Media::Audio::*, Networking::WinHttp::*, System::Com::*, UI::{Shell::{Common::COMDLG_FILTERSPEC, *}, WindowsAndMessaging::PostMessageW}},
 };
 
 pub const WM_FEED: u32 = 0x8001;
@@ -52,7 +52,26 @@ pub fn songs(post: Post) -> Sender<Press> {
 
 pub fn weather(post: Post, city: City, fahrenheit: bool) { thread::spawn(move || { mta(); post.send(News::Weather(get(&forecast_url(&city, fahrenheit)).and_then(|t| read_forecast(&t)))) }); }
 pub fn cities(post: Post, name: String) { thread::spawn(move || { mta(); let found = get(&city_url(&name)).and_then(|t| read_cities(&t)); post.send(News::Cities(name, found)) }); }
-fn get(url: &str) -> Option<String> { let go = || -> Result<String> { Ok(HttpClient::new()?.GetStringAsync(&Uri::CreateUri(&HSTRING::from(url))?)?.get()?.to_string()) }; go().map_err(|e| eprintln!("[web] {e}")).ok() }
+/// An https page as text. Tries twice, since the first request after waking from sleep often fails.
+fn get(url: &str) -> Option<String> { (0..2).find_map(|n| { if n > 0 { thread::sleep(Duration::from_millis(600)) } fetch(url).map_err(|e| eprintln!("[web] {e}")).ok() }) }
+fn fetch(url: &str) -> Result<String> { unsafe {
+    struct Net(*mut core::ffi::c_void);
+    impl Drop for Net { fn drop(&mut self) { unsafe { let _ = WinHttpCloseHandle(self.0); } } }
+    let open = |h: *mut core::ffi::c_void| if h.is_null() { Err(Error::from_win32()) } else { Ok(Net(h)) };
+    let (host, path) = url.trim_start_matches("https://").split_once('/').unwrap_or((url, ""));
+    let session = open(WinHttpOpen(w!("Ryuken"), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, None, None, 0))?;
+    WinHttpSetTimeouts(session.0, 6000, 6000, 6000, 9000)?;
+    let server = open(WinHttpConnect(session.0, &HSTRING::from(host), 443, 0))?;
+    let ask = open(WinHttpOpenRequest(server.0, w!("GET"), &HSTRING::from(format!("/{path}")), None, None, std::ptr::null(), WINHTTP_FLAG_SECURE))?;
+    WinHttpSendRequest(ask.0, None, None, 0, 0, 0)?;
+    WinHttpReceiveResponse(ask.0, std::ptr::null_mut())?;
+    let (mut code, mut n) = (0u32, 4u32);
+    WinHttpQueryHeaders(ask.0, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, None, Some(&mut code as *mut _ as _), &mut n, std::ptr::null_mut())?;
+    if code != 200 { return Err(Error::new(E_FAIL, format!("the server answered {code}"))) }
+    let (mut all, mut part) = (vec![], [0u8; 8192]);
+    loop { WinHttpReadData(ask.0, part.as_mut_ptr() as _, part.len() as u32, &mut n)?; if n == 0 || all.len() > 1 << 20 { break } all.extend_from_slice(&part[..n as usize]) }
+    Ok(String::from_utf8_lossy(&all).into_owned())
+} }
 
 pub fn pick(post: Post, owner: HWND, what: Pick) {
     let owner = owner.0 as isize;

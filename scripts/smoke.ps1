@@ -43,12 +43,6 @@ function Launch($n) { Start-Process $exe -ArgumentList '--hidden' -PassThru -Red
 (New-Object -ComObject Shell.Application).MinimizeAll()
 Start-Sleep 1
 $before = Shot 'before'
-foreach ($n in 'api.open-meteo.com', 'geocoding-api.open-meteo.com') {
-  "try ${n}: $(curl.exe -sS -o NUL -w '%{http_code}' "https://$n/v1/forecast?latitude=1&longitude=1" 2>&1)"
-  $tcp = [Net.Sockets.TcpClient]::new($n, 443)
-  $ssl = [Net.Security.SslStream]::new($tcp.GetStream(), $false, { param($o, $cert, $chain, $err) foreach ($e in $chain.ChainElements) { Write-Host "try   $($e.Certificate.Subject) < $($e.Certificate.Issuer) $($e.ChainElementStatus.Status)" }; Write-Host "try   $err"; $true })
-  try { $ssl.AuthenticateAsClient($n); "try   $($ssl.SslProtocol) $($ssl.NegotiatedCipherSuite)" } catch { "try   $_" }
-}
 $app = Launch 'app'
 Start-Sleep 7
 [Win]::Move(700, 500)
@@ -86,12 +80,15 @@ $c = [Win]::Find('RyukenWidget') | Sort-Object { $_.L - $_.T } | Select-Object -
 $cx = $c.L + ($c.Rt - $c.L) * 0.25; $cy = $c.T + ($c.B - $c.T) * 0.56
 Tap $cx $cy
 [Windows.Forms.SendKeys]::SendWait('Lisbon{ENTER}')
-Start-Sleep 3
+Start-Sleep 5
 [void](Shot 'cities')
 Tap $cx $cy
-Start-Sleep 3
-[void](Shot 'weather')
+Start-Sleep 5
+$sky = Shot 'weather'
 Check "a city can be looked up ($((Settings).city.name))" ((Settings).city.name -like 'Lisbo*')
+# The forecast's little chart fills the lower part of the widget; a message does not.
+$dark = 0; foreach ($i in 1..60) { $p = $sky.GetPixel([int]($c.L + ($c.Rt - $c.L) * $i / 61), [int]($c.T + ($c.B - $c.T) * 0.79)); if ($p.GetBrightness() -lt 0.6) { $dark++ } }
+Check "the forecast arrives ($dark of 60)" ($dark -ge 8)
 
 # The hub, opened the way a second double-click on the icon would.
 Start-Process $exe
