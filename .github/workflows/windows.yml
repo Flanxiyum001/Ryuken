@@ -28,7 +28,14 @@ jobs:
         run: |
           $p = Start-Process target/release/ryuken.exe -ArgumentList '--render', 'smoke/render' -Wait -PassThru -RedirectStandardError render.log
           Get-Content render.log
-          if ($p.ExitCode) { throw 'Drawing failed' }
+          if ($p.ExitCode) { throw ('Drawing failed: 0x{0:x8}' -f $p.ExitCode) }
+      - name: Trace the crash
+        if: failure()
+        shell: pwsh
+        env: { CARGO_PROFILE_RELEASE_STRIP: none, CARGO_PROFILE_RELEASE_DEBUG: '1', CARGO_PROFILE_RELEASE_LTO: 'false' }
+        run: |
+          cargo build --release --locked --target-dir trace
+          & "${env:ProgramFiles(x86)}/Windows Kits/10/Debuggers/x64/cdb.exe" -g -G -y "$PWD/trace/release" -c "g; .ecxr; kL 40; q" trace/release/ryuken.exe --render smoke/render 2>&1 | Select-Object -Last 90
       - name: Use it on a real desktop
         shell: pwsh
         run: ./scripts/smoke.ps1
