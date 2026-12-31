@@ -305,7 +305,7 @@ impl App {
         match n {
             News::Song(s) => { self.env.song = s; self.touch(&[Kind::Media]) }
             News::Levels(l) => if self.sound.is_some() { self.env.levels = l; if !self.hidden() { self.touch(&[Kind::Sound]) } },
-            News::Weather(w) => { if w.is_some() || self.env.weather.is_none() { self.env.weather = Some(w) } self.touch(&[Kind::Weather]) }
+            News::Weather(w) => { if w.is_none() { self.weather_at = Some(Instant::now() + Duration::from_secs(60)) } if w.is_some() || self.env.weather.is_none() { self.env.weather = Some(w) } self.touch(&[Kind::Weather]) }
             News::Cities(name, found) => {
                 self.env.finder = match found { None => Finder { note: "Could not reach the weather service. Check your connection.".into(), found: vec![] }, Some(f) if f.is_empty() => Finder { note: format!("No city called “{name}”. Check the spelling."), found: vec![] }, Some(found) => Finder { note: String::new(), found } };
                 self.touch(&[Kind::Weather]);

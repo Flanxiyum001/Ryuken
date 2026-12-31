@@ -135,7 +135,7 @@ fn weather(p: &Pen, w: &Widget, st: &State, e: &Env, hits: &mut Hits) {
     let Some(city) = &st.city else { city_form(c, r(22.0, 20.0, p.w - 44.0, p.h - 40.0), &p.ui, p.ink, w.id, e, hits); return };
     let place = city.name.split(',').next().unwrap_or("");
     let Some(Some(f)) = &e.weather else {
-        let s = if e.weather.is_some() { "No forecast right now. Ryuken will try again in 15 minutes.".into() } else { format!("Getting the weather for {place}") };
+        let s = if e.weather.is_some() { "No forecast right now. Ryuken will try again in a minute.".into() } else { format!("Getting the weather for {place}") };
         c.text(&s, ty(Font::Medium, 17.0).wrap(), r(22.0, 80.0, p.w - 44.0, 90.0), p.ink);
         return;
     };

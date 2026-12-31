@@ -33,8 +33,8 @@ impl Comp {
     fn fit(&self, x: f32, y: f32) -> Result<()> { unsafe { self.pic.SetTransform2(&windows_numerics::Matrix3x2::scale(x, y))?; self.dev.Commit() } }
 }
 
-/// The dragon and the pond are shapes, cheap even without a graphics card. The rest work out every pixel.
-fn heavy(st: &State) -> bool { !matches!(st.scene.as_str(), "ryu" | "koi") }
+/// Without a graphics card, begin low and climb: the dragon and the pond are shapes and cheap, the rest work out every pixel.
+fn start(g: &Gfx, st: &State) -> usize { if !g.software { 0 } else if matches!(st.scene.as_str(), "ryu" | "koi") { 4 } else { 5 } }
 
 impl Wall {
     pub fn new(g: &Gfx, st: &State, screen: Screen) -> Result<Wall> {
@@ -48,7 +48,7 @@ impl Wall {
         // Some old drivers cannot time themselves; the processor's clock still counts then.
         let watch = (0..3).map_while(|_| Some(Watch { gap: query(D3D11_QUERY_TIMESTAMP_DISJOINT).ok()?, from: query(D3D11_QUERY_TIMESTAMP).ok()?, to: query(D3D11_QUERY_TIMESTAMP).ok()?, busy: false, cpu: 0.0 })).collect();
         let now = Instant::now();
-        let mut x = Wall { hwnd, screen, chain, comp, target: None, gov: Governor::new(st.motion.fps(), g.software && heavy(st)), motion: st.motion, show: Show::Picture(String::new()), what: String::new(), watch, next: now, last: now, playing: false, dirty: true, drawn: 0 };
+        let mut x = Wall { hwnd, screen, chain, comp, target: None, gov: Governor::new(st.motion.fps(), start(g, st)), motion: st.motion, show: Show::Picture(String::new()), what: String::new(), watch, next: now, last: now, playing: false, dirty: true, drawn: 0 };
         x.follow(g, st);
         Ok(x)
     }
@@ -69,10 +69,10 @@ impl Wall {
                 None => Show::Picture(what.clone()),
             };
             self.what = what;
-            self.gov = Governor::new(st.motion.fps(), g.software && heavy(st));
+            self.gov = Governor::new(st.motion.fps(), start(g, st));
             self.target = None;
         }
-        if self.motion != st.motion { self.motion = st.motion; self.gov = Governor::new(st.motion.fps(), g.software && heavy(st)); self.target = None }
+        if self.motion != st.motion { self.motion = st.motion; self.gov = Governor::new(st.motion.fps(), start(g, st)); self.target = None }
         self.dirty = true;
     }
     pub fn moves(&self) -> bool { !matches!(self.show, Show::Picture(_)) && !self.gov.still }

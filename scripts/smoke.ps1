@@ -43,6 +43,12 @@ function Launch($n) { Start-Process $exe -ArgumentList '--hidden' -PassThru -Red
 (New-Object -ComObject Shell.Application).MinimizeAll()
 Start-Sleep 1
 $before = Shot 'before'
+foreach ($n in 'api.open-meteo.com', 'geocoding-api.open-meteo.com') {
+  "try ${n}: $(curl.exe -sS -o NUL -w '%{http_code}' "https://$n/v1/forecast?latitude=1&longitude=1" 2>&1)"
+  $tcp = [Net.Sockets.TcpClient]::new($n, 443)
+  $ssl = [Net.Security.SslStream]::new($tcp.GetStream(), $false, { param($o, $cert, $chain, $err) foreach ($e in $chain.ChainElements) { Write-Host "try   $($e.Certificate.Subject) < $($e.Certificate.Issuer) $($e.ChainElementStatus.Status)" }; Write-Host "try   $err"; $true })
+  try { $ssl.AuthenticateAsClient($n); "try   $($ssl.SslProtocol) $($ssl.NegotiatedCipherSuite)" } catch { "try   $_" }
+}
 $app = Launch 'app'
 Start-Sleep 7
 [Win]::Move(700, 500)
@@ -110,7 +116,7 @@ Start-Sleep 1
 $mw = [Math]::Min(($W - 112) * 0.6, ($H2 - 120) * 1.6)
 $bx = 24 + $mw + 48 + 20
 $img = Shot 'hub-desktop'; $by = 0
-for ($y = $H2 - 60; $y -gt 200; $y -= 6) { $p = $img.GetPixel([int]($h.L + $bx * $z), [int]($h.T + $y * $z)); $q = $img.GetPixel([int]($h.L + ($W - 20) * $z), [int]($h.T + $y * $z)); if ([Math]::Abs($p.R - $q.R) + [Math]::Abs($p.G - $q.G) + [Math]::Abs($p.B - $q.B) -gt 60) { $by = $y - 12; break } }
+for ($y = $H2 - 90; $y -gt 200; $y -= 6) { $p = $img.GetPixel([int]($h.L + $bx * $z), [int]($h.T + $y * $z)); $q = $img.GetPixel([int]($h.L + ($W - 20) * $z), [int]($h.T + $y * $z)); if ([Math]::Abs($p.R - $q.R) + [Math]::Abs($p.G - $q.G) + [Math]::Abs($p.B - $q.B) -gt 60) { $by = $y - 12; break } }
 Hub ($bx + 60) $by
 Start-Sleep 2
 $hidden = (Get-ItemProperty 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Explorer/Advanced').HideIcons
