@@ -135,7 +135,7 @@ fn menu(h: HWND) { unsafe {
 impl App {
     fn tray(&self, what: NOTIFY_ICON_MESSAGE) { unsafe {
         let mut n = NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: self.main, uID: 1, uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP, uCallbackMessage: WM_TRAY, ..Default::default() };
-        if let Ok(i) = GetModuleHandleW(None) { let _ = LoadIconMetric(Some(i.into()), PCWSTR(1 as _), LIM_SMALL).map(|i| n.hIcon = i); }
+        if let Ok(i) = GetModuleHandleW(None) { let _ = LoadImageW(Some(i.into()), PCWSTR(1 as _), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED).map(|i| n.hIcon = HICON(i.0)); }
         for (o, c) in n.szTip.iter_mut().zip("Ryuken".encode_utf16()) { *o = c }
         let _ = Shell_NotifyIconW(what, &n);
     } }
