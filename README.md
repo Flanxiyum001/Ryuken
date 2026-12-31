@@ -17,7 +17,7 @@ Living wallpapers and desktop widgets for Windows, in one small `.exe`. The wall
 
 ## On an older PC
 
-Ryuken is written in Rust and draws with the Direct3D and Direct2D already in Windows. There is no browser inside and nothing to install.
+Ryuken is written in Rust and draws with the Direct3D and Direct2D already in Windows. There is no browser inside and nothing to install. On the build machines, which have four processor cores and no graphics card, it uses about 14 MB of its own memory with the wallpaper moving.
 
 - It times its own drawing. If the graphics chip struggles, the wallpaper drops to fewer pixels and then fewer frames, and climbs back when there is room.
 - Widgets are redrawn only when what they show changes.
