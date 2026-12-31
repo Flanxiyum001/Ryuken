@@ -1,5 +1,2 @@
-node_modules
-out
-dist
-dist-demo
+target
 *.log

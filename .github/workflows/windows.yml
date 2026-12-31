@@ -15,14 +15,21 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run dist
-        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
-      - name: Run it and look at the desktop
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - name: Draw every scene and page
+        shell: pwsh
+        run: |
+          $p = Start-Process target/release/ryuken.exe -ArgumentList '--render', 'smoke/render' -Wait -PassThru -RedirectStandardError render.log
+          Get-Content render.log
+          if ($p.ExitCode) { throw 'Drawing failed' }
+      - name: Use it on a real desktop
         shell: pwsh
         run: ./scripts/smoke.ps1
       - uses: actions/upload-artifact@v4
@@ -30,4 +37,4 @@ jobs:
         with: { name: 'desktop-${{ matrix.os }}', path: smoke/, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'windows-2025'
-        with: { name: Ryuken-windows, path: 'dist/*.exe' }
+        with: { name: Ryuken-windows, path: target/release/ryuken.exe }
