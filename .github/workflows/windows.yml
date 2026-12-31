@@ -5,6 +5,12 @@ on:
 permissions:
   contents: read
 jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked
   build:
     # 2022 is the classic desktop; 2025 shares the layout of Windows 11 24H2, which hosts wallpapers differently.
     strategy:
@@ -21,15 +27,19 @@ jobs:
             ~/.cargo/registry
             target
           key: ${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
-      - run: cargo test --release --locked
       - run: cargo build --release --locked
       - name: Draw every scene and page
         shell: pwsh
         run: |
-          $p = Start-Process target/release/ryuken.exe -ArgumentList '--render', 'smoke/render' -Wait -PassThru -RedirectStandardError render.log
+          $p = Start-Process target/release/ryuken.exe -ArgumentList '--render', 'smoke/render' -PassThru -RedirectStandardError render.log
+          $null = $p.Handle
+          $done = $p.WaitForExit(90000)
           Get-Content render.log
+          if (-not $done) { $p.Kill(); throw 'Drawing took too long' }
           if ($p.ExitCode) { throw ('Drawing failed: 0x{0:x8}' -f $p.ExitCode) }
       - name: Use it on a real desktop
+        if: success() || failure()
+        timeout-minutes: 3
         shell: pwsh
         run: ./scripts/smoke.ps1
       - uses: actions/upload-artifact@v4

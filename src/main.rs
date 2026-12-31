@@ -32,6 +32,7 @@ fn main() {
     if let Err(e) = app::run() {
         let text = windows::core::HSTRING::from(format!("Ryuken could not start: {}", e.message()));
         eprintln!("[crash] {e}");
+        if std::env::args().any(|a| a == "--render") { std::process::exit(1) }
         unsafe { windows::Win32::UI::WindowsAndMessaging::MessageBoxW(None, &text, windows::core::w!("Ryuken"), windows::Win32::UI::WindowsAndMessaging::MB_ICONERROR); }
         std::process::exit(1);
     }
