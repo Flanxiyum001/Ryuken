@@ -420,3 +420,10 @@ pub fn rounded(b: Rect, rad: f32) -> Path {
     p.arc(b.x + rad, b.y + rad, rad, -PI, -PI / 2.0, false).arc(b.right() - rad, b.y + rad, rad, -PI / 2.0, 0.0, true).arc(b.right() - rad, b.bottom() - rad, rad, 0.0, PI / 2.0, true).arc(b.x + rad, b.bottom() - rad, rad, PI / 2.0, PI, true).z();
     p
 }
+
+#[cfg(test)]
+mod tests {
+    /// Other compilers are more forgiving than the one in Windows.
+    #[test]
+    fn every_shader_compiles() { for s in &crate::scenes::defs::SCENES { if crate::scenes::Live::new(s).is_shader() { super::compile(&super::shader_source(s.id), windows::core::s!("ps_4_0")).unwrap_or_else(|e| panic!("{}: {e}", s.id)); } } }
+}

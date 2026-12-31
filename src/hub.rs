@@ -178,7 +178,8 @@ impl Hub {
             let key = Self::still_key(st, s);
             if self.stills.get(s.id).is_some_and(|x| x.0 == key) { continue }
             let t = match self.stills.remove(s.id) { Some(x) => x.1, None => g.texture(960, 540)? };
-            Live::new(s).draw(g, &t, st, 0.0)?;
+            // A scene that cannot be drawn leaves its panel blank; the rest carries on.
+            if let Err(e) = Live::new(s).draw(g, &t, st, 0.0) { eprintln!("[scene] {}: {e}", s.id); if all { return Err(e) } }
             self.stills.insert(s.id, (key, t));
             if !all { return Ok(true) }
         }
@@ -200,7 +201,7 @@ impl Hub {
         let want = self.tab == Tab::Scenes && self.open < SCENES.len() && !st.paused && st.motion != Motion::Still && !g.software;
         if !want || self.live.as_ref().is_some_and(|l| l.0 != self.open) { self.live = None }
         if want && self.live.is_none() { if self.opened.elapsed().as_millis() > 450 { self.live = Some((self.open, Live::new(&SCENES[self.open]), g.texture(960, 540)?)) } else { moving = true } }
-        if let Some((_, l, t)) = &mut self.live { l.draw(g, t, st, dt.min(0.034))? }
+        if let Some((_, l, t)) = &mut self.live { let _ = l.draw(g, t, st, dt.min(0.034)); }
         if self.undo.as_ref().is_some_and(|u| u.2 <= now) { self.undo = None }
 
         let z = self.scale;

@@ -1,4 +1,4 @@
-float3 q0,q1,q2,q3,q4;
+static float3 q0,q1,q2,q3,q4;
 float sm(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 float D(float3 p){
   float d=length(p-q0)-.62; d=sm(d,length(p-q1)-.42,.6); d=sm(d,length(p-q2)-.34,.55);

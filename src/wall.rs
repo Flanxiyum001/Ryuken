@@ -1,11 +1,11 @@
 //! One wallpaper window per screen, behind the desktop icons.
 use crate::{app::make_window, gfx::*, governor::Governor, scenes::Live, state::*, system::{self, Screen}, video::*};
 use std::time::{Duration, Instant};
-use windows::{core::*, Win32::{Foundation::*, Graphics::{Direct3D11::*, Dxgi::{Common::*, *}}, UI::WindowsAndMessaging::*}};
+use windows::{core::*, Win32::{Foundation::*, Graphics::{Direct3D11::*, DirectComposition::*, Dxgi::{Common::*, *}}, UI::WindowsAndMessaging::*}};
 
 enum Show { Live(Live), Video(Video), Picture(String) }
 struct Watch { gap: ID3D11Query, from: ID3D11Query, to: ID3D11Query, busy: bool, cpu: f32 }
-pub struct Wall { pub hwnd: HWND, pub screen: Screen, chain: IDXGISwapChain1, target: Option<Target>, gov: Governor, motion: Motion, show: Show, what: String, watch: Vec<Watch>, pub next: Instant, last: Instant, pub playing: bool, pub dirty: bool, pub drawn: u32 }
+pub struct Wall { pub hwnd: HWND, pub screen: Screen, chain: IDXGISwapChain1, comp: Option<Comp>, target: Option<Target>, gov: Governor, motion: Motion, show: Show, what: String, watch: Vec<Watch>, pub next: Instant, last: Instant, pub playing: bool, pub dirty: bool, pub drawn: u32 }
 
 /// A swap chain that stretches whatever we draw to the window, so a slow machine can draw fewer pixels.
 pub fn swap_chain(g: &Gfx, h: HWND, w: u32, hh: u32) -> Result<IDXGISwapChain1> { unsafe {
@@ -15,6 +15,24 @@ pub fn swap_chain(g: &Gfx, h: HWND, w: u32, hh: u32) -> Result<IDXGISwapChain1> 
     Ok(c)
 } }
 
+/// Windows 11 24H2 composes the desktop without ordinary window surfaces, so there the picture is handed to the compositor directly.
+struct Comp { dev: IDCompositionDevice, _target: IDCompositionTarget, pic: IDCompositionVisual }
+impl Comp {
+    fn new(g: &Gfx, h: HWND, w: u32, hh: u32) -> Result<(Comp, IDXGISwapChain1)> { unsafe {
+        let d = DXGI_SWAP_CHAIN_DESC1 { Width: w, Height: hh, Format: DXGI_FORMAT_B8G8R8A8_UNORM, SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 }, BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT, BufferCount: 2, Scaling: DXGI_SCALING_STRETCH, SwapEffect: DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL, AlphaMode: DXGI_ALPHA_MODE_IGNORE, ..Default::default() };
+        let chain = g.dxgi.CreateSwapChainForComposition(&g.d3d, &d, None)?;
+        let dev: IDCompositionDevice = DCompositionCreateDevice(&g.d3d.cast::<IDXGIDevice>()?)?;
+        let target = dev.CreateTargetForHwnd(h, true)?;
+        let pic = dev.CreateVisual()?;
+        pic.SetContent(&chain)?;
+        pic.SetBitmapInterpolationMode(DCOMPOSITION_BITMAP_INTERPOLATION_MODE_LINEAR)?;
+        target.SetRoot(&pic)?;
+        Ok((Comp { dev, _target: target, pic }, chain))
+    } }
+    /// Stretch the picture over the window.
+    fn fit(&self, x: f32, y: f32) -> Result<()> { unsafe { self.pic.SetTransform2(&windows_numerics::Matrix3x2::scale(x, y))?; self.dev.Commit() } }
+}
+
 impl Wall {
     pub fn new(g: &Gfx, st: &State, screen: Screen) -> Result<Wall> {
         let a = screen.area;
@@ -22,12 +40,12 @@ impl Wall {
         let how = system::attach(hwnd, a);
         eprintln!("[wallpaper] screen {}x{} attached: {how}", a.right - a.left, a.bottom - a.top);
         let (w, h) = Self::size(&screen, st.motion, 1.0);
-        let chain = swap_chain(g, hwnd, w, h)?;
+        let (comp, chain) = match if how == "raised" && std::env::var("RY").as_deref() != Ok("blt") { Comp::new(g, hwnd, w, h).inspect_err(|e| eprintln!("[wallpaper] {e}")).ok() } else { None } { Some((c, s)) => (Some(c), s), None => (None, swap_chain(g, hwnd, w, h)?) };
         let query = |q| -> Result<ID3D11Query> { let mut o = None; unsafe { g.d3d.CreateQuery(&D3D11_QUERY_DESC { Query: q, MiscFlags: 0 }, Some(&mut o))? }; Ok(o.unwrap()) };
         // Some old drivers cannot time themselves; the processor's clock still counts then.
         let watch = (0..3).map_while(|_| Some(Watch { gap: query(D3D11_QUERY_TIMESTAMP_DISJOINT).ok()?, from: query(D3D11_QUERY_TIMESTAMP).ok()?, to: query(D3D11_QUERY_TIMESTAMP).ok()?, busy: false, cpu: 0.0 })).collect();
         let now = Instant::now();
-        let mut x = Wall { hwnd, screen, chain, target: None, gov: Governor::new(st.motion.fps(), g.software), motion: st.motion, show: Show::Picture(String::new()), what: String::new(), watch, next: now, last: now, playing: false, dirty: true, drawn: 0 };
+        let mut x = Wall { hwnd, screen, chain, comp, target: None, gov: Governor::new(st.motion.fps(), g.software), motion: st.motion, show: Show::Picture(String::new()), what: String::new(), watch, next: now, last: now, playing: false, dirty: true, drawn: 0 };
         x.follow(g, st);
         Ok(x)
     }
@@ -73,8 +91,9 @@ impl Wall {
             let (w, h) = if matches!(self.show, Show::Picture(_)) { Self::size(&self.screen, Motion::Smooth, 1.0) } else { Self::size(&self.screen, self.motion, self.gov.scale()) };
             g.ctx.ClearState();
             g.ctx.Flush();
-            self.chain.ResizeBuffers(1, w, h, DXGI_FORMAT_UNKNOWN, DXGI_SWAP_CHAIN_FLAG(0))?;
+            self.chain.ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, DXGI_SWAP_CHAIN_FLAG(0))?;
             self.target = Some(g.wrap(self.chain.GetBuffer(0)?)?);
+            if let Some(c) = &self.comp { let a = self.screen.area; c.fit((a.right - a.left) as f32 / w as f32, (a.bottom - a.top) as f32 / h as f32)? }
         }
         let mut cost = None;
         for q in &mut self.watch { if q.busy {

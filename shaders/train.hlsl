@@ -1,4 +1,4 @@
-float px;
+static float px;
 float3 city(float2 p,float2 par){
   float3 col=lerp(C(1),C(0),smoothstep(.02,.82,p.y));
   float as=R.x/R.y;

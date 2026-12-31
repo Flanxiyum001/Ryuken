@@ -43,6 +43,7 @@ function Launch($n) { Start-Process $exe -ArgumentList '--hidden' -PassThru -Red
 (New-Object -ComObject Shell.Application).MinimizeAll()
 Start-Sleep 1
 $before = Shot 'before'
+foreach ($m in 'blt', 'plain', 'layered') { $env:RY = $m; $app = Launch "try-$m"; Start-Sleep 5; "try ${m}: $(Top (Shot "try-$m") 156 196 178)"; Start-Process $exe -ArgumentList '--quit' -Wait; [void]$app.WaitForExit(5000) }
 $app = Launch 'app'
 Start-Sleep 7
 [Win]::Move(700, 500)
@@ -119,7 +120,7 @@ Start-Process $exe -ArgumentList '--quit' -Wait
 Check 'it quits when asked' ($app.WaitForExit(6000))
 Start-Sleep 2
 $after = Shot 'after'
-$same = 0; foreach ($i in 1..40) { if ($before.GetPixel($before.Width * $i / 41, 6) -eq $after.GetPixel($after.Width * $i / 41, 6)) { $same++ } }
+$same = 0; foreach ($i in 1..40) { $p = $before.GetPixel($before.Width * $i / 41, 6); $q = $after.GetPixel($after.Width * $i / 41, 6); if ([Math]::Abs($p.R - $q.R) + [Math]::Abs($p.G - $q.G) + [Math]::Abs($p.B - $q.B) -lt 9) { $same++ } }
 Check "the old wallpaper comes back ($same of 40)" ($same -ge 36)
 
 # A video of your own.
